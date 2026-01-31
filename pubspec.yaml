@@ -1,0 +1,54 @@
+name: smart_reminder_pro
+description: A smart reminder application built with Flutter. Never miss important tasks with voice input, smart scheduling, beautiful analytics, and location-based reminders.
+publish_to: 'none'
+
+version: 2.0.0+3
+
+environment:
+  sdk: '>=3.1.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # UI & Design
+  cupertino_icons: ^1.0.8
+  google_fonts: ^6.2.1
+  flutter_slidable: ^3.0.1
+  confetti: ^0.7.0
+
+  # Utilities
+  intl: ^0.19.0
+  path: ^1.9.0
+
+  # Data & Storage
+  sqflite: ^2.3.3+1
+  shared_preferences: ^2.3.0
+
+  # Notifications & Time
+  flutter_local_notifications: ^17.2.3
+  timezone: ^0.9.4
+
+  # Voice & Text
+  speech_to_text: ^7.0.0
+  permission_handler: ^11.3.1
+  flutter_tts: ^4.2.5
+
+  # Location
+  geolocator: ^12.0.0
+  geocoding: ^3.0.0
+
+  # Analytics
+  flutter_heatmap_calendar: ^1.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Assets
+  assets:
+    - assets/sounds/
