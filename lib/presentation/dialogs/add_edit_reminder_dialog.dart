@@ -1,14 +1,12 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
-
-// Ensure these imports point to your actual file locations
-import '../../models/reminder.dart';
 import '../../data/services/location_service.dart';
-import '../../core/theme/app_theme.dart';
+import '../../models/reminder.dart';
+import '../../core/services/log_service.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/utils/time_utils.dart';
+import '../../core/theme/app_theme.dart';
 
 class AddEditReminderDialog extends StatefulWidget {
   final Reminder? reminder;
@@ -26,789 +24,595 @@ class AddEditReminderDialog extends StatefulWidget {
 
 class _AddEditReminderDialogState extends State<AddEditReminderDialog> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _descriptionController = TextEditingController();
+  late TextEditingController _titleController;
+  late TextEditingController _descriptionController;
 
-  late DateTime _dateTime;
-  late int _priority;
-  late RepeatType _repeatType;
-  late int _repeatInterval;
+  DateTime? _selectedDateTime;
+  int _priority = 1; // 1: Low, 2: Medium, 3: High
   String? _category;
-
-  // Location
   double? _latitude;
   double? _longitude;
   String? _locationName;
-  bool _isGettingLocation = false;
 
-  final List<String> _categories = [
-    'Personal',
-    'Work',
-    'Shopping',
-    'Health',
-    'Finance',
-    'Education',
-    'Social',
-    'Other'
-  ];
-
-  final List<IconData> _categoryIcons = [
-    Icons.person_rounded,
-    Icons.work_rounded,
-    Icons.shopping_cart_rounded,
-    Icons.favorite_rounded,
-    Icons.account_balance_wallet_rounded,
-    Icons.school_rounded,
-    Icons.people_rounded,
-    Icons.category_rounded,
-  ];
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeFromReminder();
-  }
-
-  void _initializeFromReminder() {
-    final reminder = widget.reminder;
-
-    _titleController.text = reminder?.title ?? '';
-    _descriptionController.text = reminder?.description ?? '';
-    _dateTime = reminder?.dateTime ?? DateTime.now().add(const Duration(hours: 1));
-    _priority = reminder?.priority ?? 2;
-    _repeatType = reminder != null ? RepeatType.values[reminder.repeatType] : RepeatType.none;
-    _repeatInterval = reminder?.repeatInterval ?? 1;
-    _category = reminder?.category;
-    _latitude = reminder?.latitude;
-    _longitude = reminder?.longitude;
-    _locationName = reminder?.locationName;
-  }
-
-  Future<void> _selectDate() async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _dateTime,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            dialogTheme: DialogThemeData(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(AppConstants.borderRadiusLarge)),
-              ),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null && mounted) {
-      setState(() {
-        _dateTime = DateTime(
-          picked.year,
-          picked.month,
-          picked.day,
-          _dateTime.hour,
-          _dateTime.minute,
-        );
-      });
-    }
-  }
-
-  Future<void> _selectTime() async {
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_dateTime),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            dialogTheme: DialogThemeData(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(AppConstants.borderRadiusLarge)),
-              ),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-
-    if (picked != null && mounted) {
-      setState(() {
-        _dateTime = DateTime(
-          _dateTime.year,
-          _dateTime.month,
-          _dateTime.day,
-          picked.hour,
-          picked.minute,
-        );
-      });
-    }
-  }
-
-  Future<void> _getCurrentLocation() async {
-    setState(() => _isGettingLocation = true);
-
-    try {
-      final position = await LocationService.instance.getCurrentLocation();
-      if (position != null && mounted) {
-        final address = await LocationService.instance.getAddressFromLatLng(
-          position.latitude,
-          position.longitude,
-        );
-
-        setState(() {
-          _latitude = position.latitude;
-          _longitude = position.longitude;
-          _locationName = address ?? 'Current Location';
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Failed to get current location'),
-            backgroundColor: AppTheme.errorColor,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppConstants.borderRadiusMedium),
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isGettingLocation = false);
-      }
-    }
-  }
-
-  void _clearLocation() {
-    setState(() {
-      _latitude = null;
-      _longitude = null;
-      _locationName = null;
-    });
-  }
-
-  void _saveReminder() {
-    if (!_formKey.currentState!.validate()) return;
-
-    final reminder = Reminder(
-      id: widget.reminder?.id,
-      title: _titleController.text.trim(),
-      description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
-      dateTime: _dateTime,
-      priority: _priority,
-      category: _category,
-      repeatType: _repeatType.index,
-      repeatInterval: _repeatInterval,
-      latitude: _latitude,
-      longitude: _longitude,
-      locationName: _locationName,
-    );
-
-    widget.onSave(reminder);
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+    _titleController = TextEditingController(text: widget.reminder?.title ?? '');
+    _descriptionController = TextEditingController(text: widget.reminder?.description ?? '');
+    _selectedDateTime = widget.reminder?.dateTime;
+    _priority = widget.reminder?.priority ?? 1;
+    _category = widget.reminder?.category;
+    _latitude = widget.reminder?.latitude;
+    _longitude = widget.reminder?.longitude;
+    _locationName = widget.reminder?.locationName;
   }
 
   @override
-  Widget build(BuildContext context) {
-    final isEditing = widget.reminder != null;
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
 
-    return Dialog(
-      insetPadding: const EdgeInsets.all(20),
+  void _setLoading(bool loading) {
+    if (mounted) {
+      setState(() => _isLoading = loading);
+    }
+  }
+
+  Future<void> _pickDateTime() async {
+    FocusScope.of(context).unfocus();
+
+    final now = DateTime.now();
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: _selectedDateTime ?? now,
+      firstDate: now,
+      lastDate: DateTime(now.year + 5),
+    );
+
+    if (pickedDate != null && mounted) {
+      final pickedTime = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.fromDateTime(_selectedDateTime ?? now),
+      );
+
+      if (pickedTime != null && mounted) {
+        setState(() {
+          _selectedDateTime = DateTime(
+            pickedDate.year,
+            pickedDate.month,
+            pickedDate.day,
+            pickedTime.hour,
+            pickedTime.minute,
+          );
+        });
+      }
+    }
+  }
+
+  Future<void> _pickLocation() async {
+    FocusScope.of(context).unfocus();
+    _setLoading(true);
+
+    try {
+      final position = await LocationService.instance.getCurrentLocation();
+
+      if (!mounted) return;
+
+      if (position == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to get current location. Check permissions.')),
+        );
+        return;
+      }
+
+      final address = await LocationService.instance.getAddressFromLatLng(
+        position.latitude,
+        position.longitude,
+      );
+
+      if (mounted) {
+        setState(() {
+          _latitude = position.latitude;
+          _longitude = position.longitude;
+          _locationName = address ?? 'Unknown Location';
+        });
+      }
+    } catch (e, stackTrace) {
+      LogService.error('Failed to pick location', error: e, stackTrace: stackTrace);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  void _showPriorityPicker() {
+    showModalBottomSheet(
+      context: context,
       backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle
+            Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Text(
+              'Set Priority',
+              style: GoogleFonts.outfit(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 20),
+            _buildPriorityOption(3, 'High', 'Urgent and important', Icons.priority_high_rounded),
+            _buildPriorityOption(2, 'Medium', 'Important but not urgent', Icons.remove_rounded),
+            _buildPriorityOption(1, 'Low', 'Can wait', Icons.low_priority_rounded),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPriorityOption(int priority, String label, String description, IconData icon) {
+    final isSelected = _priority == priority;
+    final color = Color(AppConstants.getPriorityColor(priority));
+
+    return InkWell(
+      onTap: () {
+        setState(() => _priority = priority);
+        Navigator.pop(context);
+      },
       child: Container(
-        constraints: const BoxConstraints(
-          maxWidth: 500,
-          maxHeight: 700,
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isSelected ? color.withOpacity(0.1) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? color : Colors.grey.shade300,
+            width: isSelected ? 2 : 1,
+          ),
         ),
-        decoration: AppTheme.glassDecoration(
-          borderRadius: AppConstants.borderRadiusLarge,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: Form(
-              key: _formKey,
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, color: color, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AppTheme.primaryColor.withOpacity(0.1),
-                          Colors.transparent,
-                        ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            gradient: AppTheme.primaryGradient,
-                            borderRadius: BorderRadius.circular(AppConstants.borderRadiusMedium),
-                          ),
-                          child: Icon(
-                            isEditing ? Icons.edit_rounded : Icons.add_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isEditing ? 'Edit Reminder' : 'New Reminder',
-                                style: GoogleFonts.outfit(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  color: Theme.of(context).colorScheme.onSurface,
-                                ),
-                              ),
-                              Text(
-                                'Never forget what matters',
-                                style: GoogleFonts.inter(
-                                  fontSize: 13,
-                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close_rounded),
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                        ),
-                      ],
+                  Text(
+                    label,
+                    style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: isSelected ? color : null,
                     ),
                   ),
-
-                  // Content
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Title
-                          Text(
-                            'Title *',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            decoration: AppTheme.glassDecoration(
-                              borderRadius: AppConstants.borderRadiusLarge,
-                            ),
-                            child: TextFormField(
-                              controller: _titleController,
-                              style: GoogleFonts.inter(
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
-                              decoration: const InputDecoration(
-                                hintText: 'What do you need to remember?',
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.all(20),
-                              ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Please enter a title';
-                                }
-                                if (value.trim().length > AppConstants.maxReminderTitleLength) {
-                                  return 'Title is too long';
-                                }
-                                return null;
-                              },
-                              maxLength: AppConstants.maxReminderTitleLength,
-                            ),
-                          ),
-
-                          const SizedBox(height: 20),
-
-                          // Description
-                          Text(
-                            'Description',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            decoration: AppTheme.glassDecoration(
-                              borderRadius: AppConstants.borderRadiusLarge,
-                            ),
-                            child: TextFormField(
-                              controller: _descriptionController,
-                              style: GoogleFonts.inter(
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
-                              decoration: const InputDecoration(
-                                hintText: 'Add more details...',
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.all(20),
-                              ),
-                              maxLines: 3,
-                              maxLength: AppConstants.maxReminderDescriptionLength,
-                            ),
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Date & Time
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Date',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      decoration: AppTheme.glassDecoration(
-                                        borderRadius: AppConstants.borderRadiusLarge,
-                                      ),
-                                      child: InkWell(
-                                        onTap: _selectDate,
-                                        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(20),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                Icons.calendar_today_rounded,
-                                                color: Theme.of(context).colorScheme.primary,
-                                                size: 20,
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Text(
-                                                  DateFormat('EEEE, MMMM dd, yyyy').format(_dateTime),
-                                                  style: GoogleFonts.inter(
-                                                    color: Theme.of(context).colorScheme.onSurface,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Time',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      decoration: AppTheme.glassDecoration(
-                                        borderRadius: AppConstants.borderRadiusLarge,
-                                      ),
-                                      child: InkWell(
-                                        onTap: _selectTime,
-                                        borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(20),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                Icons.access_time_rounded,
-                                                color: Theme.of(context).colorScheme.primary,
-                                                size: 20,
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Text(
-                                                  DateFormat('hh:mm a').format(_dateTime),
-                                                  style: GoogleFonts.inter(
-                                                    color: Theme.of(context).colorScheme.onSurface,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Priority
-                          Text(
-                            'Priority',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              _buildPriorityButton(1, 'Low', AppTheme.successColor),
-                              const SizedBox(width: 12),
-                              _buildPriorityButton(2, 'Medium', AppTheme.warningColor),
-                              const SizedBox(width: 12),
-                              _buildPriorityButton(3, 'High', AppTheme.errorColor),
-                            ],
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Category
-                          Text(
-                            'Category',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: List.generate(_categories.length, (index) {
-                              final category = _categories[index];
-                              final isSelected = _category == category;
-                              return ChoiceChip(
-                                label: Text(category),
-                                selected: isSelected,
-                                onSelected: (selected) {
-                                  setState(() {
-                                    _category = selected ? category : null;
-                                  });
-                                },
-                                avatar: Icon(_categoryIcons[index], size: 18),
-                                selectedColor: AppTheme.primaryColor.withOpacity(0.2),
-                                backgroundColor: Theme.of(context).cardColor,
-                                labelStyle: GoogleFonts.inter(
-                                  color: isSelected
-                                      ? AppTheme.primaryColor
-                                      : Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(AppConstants.borderRadiusMedium),
-                                ),
-                              );
-                            }),
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Repeat Settings
-                          Text(
-                            'Repeat',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            decoration: AppTheme.glassDecoration(
-                              borderRadius: AppConstants.borderRadiusLarge,
-                            ),
-                            child: DropdownButtonFormField<RepeatType>(
-                              value: _repeatType,
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.symmetric(horizontal: 20),
-                              ),
-                              items: RepeatType.values.map((type) {
-                                return DropdownMenuItem(
-                                  value: type,
-                                  child: Text(
-                                    type.name.toUpperCase(),
-                                    style: GoogleFonts.inter(
-                                      color: Theme.of(context).colorScheme.onSurface,
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() => _repeatType = value);
-                                }
-                              },
-                            ),
-                          ),
-
-                          if (_repeatType != RepeatType.none) ...[
-                            const SizedBox(height: 16),
-                            Text(
-                              'Repeat every',
-                              style: GoogleFonts.inter(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                IconButton(
-                                  onPressed: _repeatInterval > 1
-                                      ? () => setState(() => _repeatInterval--)
-                                      : null,
-                                  icon: Icon(
-                                    Icons.remove_circle_outline,
-                                    color: _repeatInterval > 1
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                  decoration: AppTheme.glassDecoration(
-                                    borderRadius: AppConstants.borderRadiusLarge,
-                                  ),
-                                  child: Text(
-                                    '$_repeatInterval ${_repeatType.name}${_repeatInterval > 1 ? 's' : ''}',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: Theme.of(context).colorScheme.onSurface,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () => setState(() => _repeatInterval++),
-                                  icon: Icon(
-                                    Icons.add_circle_outline,
-                                    color: Theme.of(context).colorScheme.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-
-                          const SizedBox(height: 24),
-
-                          // Location
-                          Text(
-                            'Location (Optional)',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          if (_locationName != null)
-                            Container(
-                              decoration: AppTheme.glassDecoration(
-                                borderRadius: AppConstants.borderRadiusLarge,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.location_on_rounded,
-                                      color: AppTheme.successColor,
-                                      size: 24,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Selected Location',
-                                            style: GoogleFonts.inter(
-                                              fontSize: 12,
-                                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                            ),
-                                          ),
-                                          Text(
-                                            _locationName!,
-                                            style: GoogleFonts.inter(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                              color: Theme.of(context).colorScheme.onSurface,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    IconButton(
-                                      onPressed: _clearLocation,
-                                      icon: const Icon(Icons.clear_rounded),
-                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                          const SizedBox(height: 16),
-
-                          ElevatedButton.icon(
-                            onPressed: _isGettingLocation ? null : _getCurrentLocation,
-                            icon: _isGettingLocation
-                                ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                                : const Icon(Icons.my_location_rounded),
-                            label: Text(_isGettingLocation ? 'Getting Location...' : 'Use Current Location'),
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size(double.infinity, 56),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Footer Buttons
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(
-                          color: Colors.white.withOpacity(0.1),
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(double.infinity, 56),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
-                              ),
-                            ),
-                            child: Text(
-                              'Cancel',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _saveReminder,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primaryColor,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(double.infinity, 56),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
-                              ),
-                            ),
-                            child: Text(
-                              isEditing ? 'Save Changes' : 'Create Reminder',
-                              style: GoogleFonts.inter(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 2),
+                  Text(
+                    description,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
                     ),
                   ),
                 ],
               ),
             ),
+            if (isSelected)
+              Icon(Icons.check_circle_rounded, color: color, size: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showCategoryPicker() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle
+            Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Text(
+              'Select Category',
+              style: GoogleFonts.outfit(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 300,
+              child: ListView(
+                children: [
+                  ...AppConstants.defaultCategories.map((cat) => _buildCategoryOption(cat)),
+                  _buildCategoryOption(null, label: 'None', icon: Icons.clear_rounded),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryOption(String? category, {String? label, IconData? icon}) {
+    final displayLabel = label ?? category ?? 'None';
+    final isSelected = _category == category;
+    final categoryIcon = icon ?? _getCategoryIcon(category);
+
+    return InkWell(
+      onTap: () {
+        setState(() => _category = category);
+        Navigator.pop(context);
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? AppTheme.primaryColor.withOpacity(0.1) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppTheme.primaryColor : Colors.grey.shade300,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(categoryIcon, color: AppTheme.primaryColor, size: 20),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                displayLabel,
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? AppTheme.primaryColor : null,
+                ),
+              ),
+            ),
+            if (isSelected)
+              Icon(Icons.check_circle_rounded, color: AppTheme.primaryColor, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  IconData _getCategoryIcon(String? category) {
+    switch (category) {
+      case 'Personal': return Icons.person_rounded;
+      case 'Work': return Icons.work_rounded;
+      case 'Shopping': return Icons.shopping_cart_rounded;
+      case 'Health': return Icons.local_hospital_rounded;
+      case 'Finance': return Icons.attach_money_rounded;
+      case 'Education': return Icons.school_rounded;
+      case 'Social': return Icons.people_rounded;
+      case 'Other': return Icons.category_rounded;
+      default: return Icons.label_rounded;
+    }
+  }
+
+  void _saveReminder() {
+    FocusScope.of(context).unfocus();
+
+    if (_formKey.currentState!.validate()) {
+      final reminder = widget.reminder != null
+          ? widget.reminder!.copyWith(
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        dateTime: _selectedDateTime ?? widget.reminder!.dateTime,
+        priority: _priority,
+        category: _category,
+        latitude: _latitude,
+        longitude: _longitude,
+        locationName: _locationName,
+      )
+          : Reminder(
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        dateTime: _selectedDateTime ?? DateTime.now().add(const Duration(minutes: 1)),
+        priority: _priority,
+        category: _category,
+        repeatType: 0,
+        repeatInterval: 1,
+        latitude: _latitude,
+        longitude: _longitude,
+        locationName: _locationName,
+      );
+
+      widget.onSave(reminder);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bool isEditing = widget.reminder != null;
+
+    return Container(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        left: 24,
+        right: 24,
+        top: 12,
+      ),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Drag Handle
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 24),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+
+              // Progress Bar
+              if (_isLoading)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 16.0),
+                  child: LinearProgressIndicator(
+                    borderRadius: BorderRadius.all(Radius.circular(4)),
+                  ),
+                ),
+
+              Text(
+                isEditing ? 'Edit Reminder' : 'New Reminder',
+                style: GoogleFonts.outfit(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Title Field
+              TextFormField(
+                controller: _titleController,
+                maxLength: 50,
+                textCapitalization: TextCapitalization.sentences,
+                enabled: !_isLoading,
+                style: GoogleFonts.inter(),
+                decoration: InputDecoration(
+                  labelText: 'Title',
+                  hintText: 'What needs to be done?',
+                  prefixIcon: const Icon(Icons.title_rounded),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                validator: (value) => (value == null || value.isEmpty) ? 'Please enter a title' : null,
+              ),
+              const SizedBox(height: 12),
+
+              // Description Field
+              TextFormField(
+                controller: _descriptionController,
+                maxLength: 250,
+                maxLines: 3,
+                enabled: !_isLoading,
+                style: GoogleFonts.inter(),
+                decoration: InputDecoration(
+                  labelText: 'Description (Optional)',
+                  alignLabelWithHint: true,
+                  prefixIcon: const Icon(Icons.notes_rounded),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Date & Time
+              _buildActionTile(
+                icon: Icons.calendar_today_rounded,
+                color: AppTheme.infoColor,
+                label: _selectedDateTime == null
+                    ? 'Set Date & Time'
+                    : DateFormat('EEE, MMM d, y • hh:mm a').format(_selectedDateTime!),
+                onTap: _isLoading ? () {} : _pickDateTime,
+              ),
+              const SizedBox(height: 12),
+
+              // Priority
+              _buildActionTile(
+                icon: Icons.flag_rounded,
+                color: Color(AppConstants.getPriorityColor(_priority)),
+                label: '${AppConstants.getPriorityLabel(_priority)} Priority',
+                onTap: _isLoading ? () {} : _showPriorityPicker,
+              ),
+              const SizedBox(height: 12),
+
+              // Category
+              _buildActionTile(
+                icon: _getCategoryIcon(_category),
+                color: AppTheme.primaryColor,
+                label: _category ?? 'Select Category',
+                trailing: _category != null
+                    ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: _isLoading ? null : () => setState(() => _category = null),
+                )
+                    : null,
+                onTap: _isLoading ? () {} : _showCategoryPicker,
+              ),
+              const SizedBox(height: 12),
+
+              // Location
+              _buildActionTile(
+                icon: Icons.location_on_rounded,
+                color: AppTheme.errorColor,
+                label: _locationName ?? 'Add Location',
+                trailing: _locationName != null
+                    ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: _isLoading
+                      ? null
+                      : () => setState(() {
+                    _locationName = null;
+                    _latitude = null;
+                    _longitude = null;
+                  }),
+                )
+                    : null,
+                onTap: _isLoading ? () {} : _pickLocation,
+              ),
+
+              const SizedBox(height: 32),
+
+              // Action Buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        'Cancel',
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _saveReminder,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: theme.colorScheme.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        isEditing ? 'Update' : 'Create',
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildPriorityButton(int level, String label, Color color) {
-    final isSelected = _priority == level;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _priority = level),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected ? color.withOpacity(0.2) : Colors.transparent,
-            border: Border.all(
-              color: isSelected ? color : Theme.of(context).dividerColor,
-              width: isSelected ? 2 : 1,
-            ),
-            borderRadius: BorderRadius.circular(AppConstants.borderRadiusMedium),
-          ),
-          child: Column(
+  Widget _buildActionTile({
+    required IconData icon,
+    required Color color,
+    required String label,
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) {
+    return Material(
+      color: color.withOpacity(0.08),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
             children: [
-              Icon(
-                Icons.flag_rounded,
-                color: isSelected ? color : Theme.of(context).disabledColor,
-                size: 20,
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: 20),
               ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                  color: isSelected ? color : Theme.of(context).disabledColor,
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
                 ),
               ),
+              if (trailing != null)
+                trailing
+              else
+                Icon(Icons.chevron_right_rounded, color: color.withOpacity(0.5)),
             ],
           ),
         ),

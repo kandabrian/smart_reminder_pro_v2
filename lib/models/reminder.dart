@@ -1,5 +1,3 @@
-// lib/models/reminder.dart
-
 import 'package:flutter/foundation.dart';
 
 @immutable
@@ -58,19 +56,26 @@ class Reminder {
   static Reminder fromMap(Map<String, dynamic> map) {
     return Reminder(
       id: map['id'] as int?,
-      title: map['title'] as String,
+      title: map['title'] as String? ?? 'Untitled',
       description: map['description'] as String?,
-      dateTime: DateTime.parse(map['dateTime'] as String),
+      // ✅ Safe parsing of dateTime
+      dateTime: map['dateTime'] != null
+          ? DateTime.tryParse(map['dateTime'] as String) ?? DateTime.now()
+          : DateTime.now(),
       priority: map['priority'] as int? ?? 1,
-      isDone: (map['isDone'] as int) == 1,
+      isDone: (map['isDone'] as int?) == 1,
       category: map['category'] as String?,
       repeatType: map['repeatType'] as int? ?? 0,
       repeatInterval: map['repeatInterval'] as int? ?? 1,
-      latitude: map['latitude'] as double?,
-      longitude: map['longitude'] as double?,
+      latitude: (map['latitude'] as num?)?.toDouble(),
+      longitude: (map['longitude'] as num?)?.toDouble(),
       locationName: map['locationName'] as String?,
-      createdAt: map['createdAt'] != null ? DateTime.parse(map['createdAt'] as String) : null,
-      updatedAt: map['updatedAt'] != null ? DateTime.parse(map['updatedAt'] as String) : null,
+      createdAt: map['createdAt'] != null
+          ? DateTime.tryParse(map['createdAt'] as String)
+          : null,
+      updatedAt: map['updatedAt'] != null
+          ? DateTime.tryParse(map['updatedAt'] as String)
+          : null,
     );
   }
 

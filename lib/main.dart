@@ -1,4 +1,3 @@
-// lib/main.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -7,6 +6,7 @@ import 'data/services/db_helper.dart';
 import 'data/services/voice_service.dart';
 import 'data/services/preference_service.dart';
 import 'data/services/location_service.dart';
+import 'data/services/reminder_manager.dart'; // NEW
 import 'core/services/log_service.dart';
 import 'presentation/screens/home_screen.dart';
 import 'core/theme/app_theme.dart';
@@ -35,10 +35,14 @@ Future<void> main() async {
     LogService.success('Notification service initialized');
 
     // Check and initialize location if previously enabled
-    final locationEnabled = await PreferenceService.instance.getLocationEnabled();
+    final locationEnabled =
+    await PreferenceService.instance.getLocationEnabled();
     if (locationEnabled && AppConstants.enableLocationReminders) {
       await LocationService.instance.init();
       LogService.success('Location service initialized');
+
+      // 🔑 Start monitoring reminders
+      await ReminderManager.instance.startMonitoring();
     }
 
     // Load theme preference
@@ -72,7 +76,8 @@ class SmartReminderApp extends StatelessWidget {
           builder: (context, child) {
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(
-                textScaler: const TextScaler.linear(1.0), // Prevent system font scaling
+                textScaler:
+                const TextScaler.linear(1.0), // Prevent system font scaling
               ),
               child: child!,
             );

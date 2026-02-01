@@ -1,4 +1,3 @@
-// lib/data/services/db_helper.dart
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -69,33 +68,11 @@ class DBHelper {
   }
 
   Future<void> _createIndexes(Database db) async {
-    LogService.debug('Creating indexes');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_isDone 
-      ON ${AppConstants.remindersTable}(isDone)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_dateTime 
-      ON ${AppConstants.remindersTable}(dateTime)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_priority 
-      ON ${AppConstants.remindersTable}(priority)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_composite 
-      ON ${AppConstants.remindersTable}(isDone, dateTime)
-    ''');
-
-    await db.execute('''
-      CREATE INDEX IF NOT EXISTS idx_category 
-      ON ${AppConstants.remindersTable}(category)
-    ''');
-
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_isDone ON ${AppConstants.remindersTable}(isDone)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_dateTime ON ${AppConstants.remindersTable}(dateTime)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_priority ON ${AppConstants.remindersTable}(priority)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_composite ON ${AppConstants.remindersTable}(isDone, dateTime)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_category ON ${AppConstants.remindersTable}(category)');
     LogService.success('Indexes created');
   }
 
@@ -106,13 +83,11 @@ class DBHelper {
       await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN repeatType INTEGER DEFAULT 0');
       await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN repeatInterval INTEGER DEFAULT 1');
     }
-
     if (oldVersion < 3) {
       await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN latitude REAL');
       await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN longitude REAL');
       await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN locationName TEXT');
     }
-
     if (oldVersion < 4) {
       await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
       await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
@@ -132,21 +107,25 @@ class DBHelper {
       }
 
       final db = await database;
-
-      // Ensure timestamps are set
       final now = DateTime.now();
-      final reminderWithTimestamps = reminder.copyWith(
+
+      // ✅ FIXED: Create reminder with timestamps
+      final reminderWithDefaults = reminder.copyWith(
         createdAt: reminder.createdAt ?? now,
         updatedAt: now,
       );
 
       final id = await db.insert(
         AppConstants.remindersTable,
-        reminderWithTimestamps.toMap(),
+        reminderWithDefaults.toMap(),
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
 
-      LogService.debug('Inserted reminder', data: {'id': id, 'title': reminder.title});
+      LogService.success('Inserted reminder', data: {
+        'id': id,
+        'title': reminder.title,
+        'dateTime': reminder.dateTime.toIso8601String(),
+      });
       return id;
     } catch (e, stackTrace) {
       LogService.error('Insert reminder failed', error: e, stackTrace: stackTrace);
@@ -154,17 +133,41 @@ class DBHelper {
     }
   }
 
+  Future<int> updateReminder(Reminder reminder) async {
+    try {
+      if (reminder.id == null) {
+        throw Exception('Reminder ID required for update');
+      }
+      if (!AppConstants.isValidReminderTitle(reminder.title)) {
+        throw Exception(AppConstants.emptyTitle);
+      }
+
+      final db = await database;
+      final reminderWithUpdatedTime = reminder.copyWith(updatedAt: DateTime.now());
+
+      final rows = await db.update(
+        AppConstants.remindersTable,
+        reminderWithUpdatedTime.toMap(),
+        where: 'id = ?',
+        whereArgs: [reminder.id],
+      );
+
+      LogService.success('Updated reminder', data: {
+        'id': reminder.id,
+        'title': reminder.title,
+      });
+      return rows;
+    } catch (e, stackTrace) {
+      LogService.error('Update reminder failed', error: e, stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
   Future<List<Reminder>> getAllReminders() async {
     try {
       final db = await database;
-      final maps = await db.query(
-        AppConstants.remindersTable,
-        orderBy: 'dateTime ASC',
-      );
-
-      final reminders = maps.map((map) => Reminder.fromMap(map)).toList();
-      LogService.debug('Retrieved ${reminders.length} reminders');
-      return reminders;
+      final maps = await db.query(AppConstants.remindersTable, orderBy: 'dateTime ASC');
+      return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
       LogService.error('Get reminders failed', error: e, stackTrace: stackTrace);
       return [];
@@ -180,12 +183,7 @@ class DBHelper {
         whereArgs: [id],
         limit: 1,
       );
-
-      if (maps.isEmpty) {
-        LogService.warning('Reminder not found', data: id);
-        return null;
-      }
-
+      if (maps.isEmpty) return null;
       return Reminder.fromMap(maps.first);
     } catch (e, stackTrace) {
       LogService.error('Get reminder by ID failed', error: e, stackTrace: stackTrace);
@@ -201,7 +199,6 @@ class DBHelper {
         where: 'isDone = 1',
         orderBy: 'updatedAt DESC',
       );
-
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
       LogService.error('Get completed reminders failed', error: e, stackTrace: stackTrace);
@@ -218,7 +215,6 @@ class DBHelper {
         whereArgs: [DateTime.now().toIso8601String()],
         orderBy: 'dateTime ASC',
       );
-
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
       LogService.error('Get pending reminders failed', error: e, stackTrace: stackTrace);
@@ -235,7 +231,6 @@ class DBHelper {
         whereArgs: [DateTime.now().toIso8601String()],
         orderBy: 'dateTime DESC',
       );
-
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
       LogService.error('Get overdue reminders failed', error: e, stackTrace: stackTrace);
@@ -273,7 +268,6 @@ class DBHelper {
         whereArgs: [priority],
         orderBy: 'dateTime ASC',
       );
-
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
       LogService.error('Get reminders by priority failed', error: e, stackTrace: stackTrace);
@@ -290,7 +284,6 @@ class DBHelper {
         whereArgs: [category],
         orderBy: 'dateTime ASC',
       );
-
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
       LogService.error('Get reminders by category failed', error: e, stackTrace: stackTrace);
@@ -339,118 +332,11 @@ class DBHelper {
     }
   }
 
-  Future<int> updateReminder(Reminder reminder) async {
-    try {
-      if (reminder.id == null) {
-        throw Exception('Reminder ID required for update');
-      }
-      if (!AppConstants.isValidReminderTitle(reminder.title)) {
-        throw Exception(AppConstants.emptyTitle);
-      }
-
-      final db = await database;
-
-      // Automatically update the updatedAt timestamp
-      final reminderWithUpdatedTime = reminder.copyWith(
-        updatedAt: DateTime.now(),
-      );
-
-      final rows = await db.update(
-        AppConstants.remindersTable,
-        reminderWithUpdatedTime.toMap(),
-        where: 'id = ?',
-        whereArgs: [reminder.id],
-      );
-
-      LogService.debug('Updated reminder', data: reminder.id);
-      return rows;
-    } catch (e, stackTrace) {
-      LogService.error('Update reminder failed', error: e, stackTrace: stackTrace);
-      rethrow;
-    }
-  }
-
-  Future<int> toggleReminderStatus(int id) async {
-    try {
-      final db = await database;
-      final reminder = await getReminderById(id);
-
-      if (reminder == null) {
-        throw Exception('Reminder not found');
-      }
-
-      final updatedReminder = reminder.copyWith(
-        isDone: !reminder.isDone,
-        updatedAt: DateTime.now(),
-      );
-
-      final rows = await db.update(
-        AppConstants.remindersTable,
-        updatedReminder.toMap(),
-        where: 'id = ?',
-        whereArgs: [id],
-      );
-
-      LogService.debug('Toggled reminder status', data: {'id': id, 'isDone': updatedReminder.isDone});
-      return rows;
-    } catch (e, stackTrace) {
-      LogService.error('Toggle reminder status failed', error: e, stackTrace: stackTrace);
-      rethrow;
-    }
-  }
-
-  Future<int> deleteReminder(int id) async {
-    try {
-      final db = await database;
-      final rows = await db.delete(
-        AppConstants.remindersTable,
-        where: 'id = ?',
-        whereArgs: [id],
-      );
-
-      LogService.debug('Deleted reminder', data: id);
-      return rows;
-    } catch (e, stackTrace) {
-      LogService.error('Delete reminder failed', error: e, stackTrace: stackTrace);
-      rethrow;
-    }
-  }
-
-  Future<int> deleteCompletedReminders() async {
-    try {
-      final db = await database;
-      final rows = await db.delete(
-        AppConstants.remindersTable,
-        where: 'isDone = 1',
-      );
-
-      LogService.debug('Deleted $rows completed reminders');
-      return rows;
-    } catch (e, stackTrace) {
-      LogService.error('Delete completed reminders failed', error: e, stackTrace: stackTrace);
-      rethrow;
-    }
-  }
-
-  Future<int> deleteAllReminders() async {
-    try {
-      final db = await database;
-      final rows = await db.delete(AppConstants.remindersTable);
-
-      LogService.debug('Deleted all reminders');
-      return rows;
-    } catch (e, stackTrace) {
-      LogService.error('Delete all failed', error: e, stackTrace: stackTrace);
-      rethrow;
-    }
-  }
-
   Future<Map<String, int>> getStatistics() async {
     try {
       final db = await database;
       final now = DateTime.now().toIso8601String();
 
-      // Optimized: Use a single query with aggregation
       final result = await db.rawQuery('''
         SELECT 
           COUNT(*) as total,
@@ -544,6 +430,52 @@ class DBHelper {
       LogService.debug('Batch inserted ${reminders.length} reminders');
     } catch (e, stackTrace) {
       LogService.error('Batch insert failed', error: e, stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<int> deleteReminder(int id) async {
+    try {
+      final db = await database;
+      final rows = await db.delete(
+        AppConstants.remindersTable,
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+
+      LogService.debug('Deleted reminder', data: id);
+      return rows;
+    } catch (e, stackTrace) {
+      LogService.error('Delete reminder failed', error: e, stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<int> deleteCompletedReminders() async {
+    try {
+      final db = await database;
+      final rows = await db.delete(
+        AppConstants.remindersTable,
+        where: 'isDone = 1',
+      );
+
+      LogService.debug('Deleted $rows completed reminders');
+      return rows;
+    } catch (e, stackTrace) {
+      LogService.error('Delete completed reminders failed', error: e, stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<int> deleteAllReminders() async {
+    try {
+      final db = await database;
+      final rows = await db.delete(AppConstants.remindersTable);
+
+      LogService.debug('Deleted all reminders');
+      return rows;
+    } catch (e, stackTrace) {
+      LogService.error('Delete all failed', error: e, stackTrace: stackTrace);
       rethrow;
     }
   }

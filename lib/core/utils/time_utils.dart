@@ -9,9 +9,9 @@ class TimeUtils {
     final date = DateTime(dateTime.year, dateTime.month, dateTime.day);
 
     String datePart;
-    if (date.isAtSameMomentAs(today)) {
+    if (isSameDay(date, today)) {
       datePart = 'Today';
-    } else if (date.isAtSameMomentAs(tomorrow)) {
+    } else if (isSameDay(date, tomorrow)) {
       datePart = 'Tomorrow';
     } else if (date.isBefore(today)) {
       final daysAgo = today.difference(date).inDays;
@@ -20,23 +20,23 @@ class TimeUtils {
       } else if (daysAgo < 7) {
         datePart = '$daysAgo days ago';
       } else {
-        datePart = DateFormat('MMM dd, yyyy').format(dateTime);
+        datePart = formatDate(dateTime);
       }
     } else {
       final daysUntil = date.difference(today).inDays;
       if (daysUntil < 7) {
         datePart = 'In $daysUntil days';
       } else {
-        datePart = DateFormat('MMM dd, yyyy').format(dateTime);
+        datePart = formatDate(dateTime);
       }
     }
 
-    final timePart = DateFormat('h:mm a').format(dateTime).toLowerCase();
+    final timePart = DateFormat('h:mm a').format(dateTime);
     return '$datePart at $timePart';
   }
 
   static String formatTimeOnly(DateTime dateTime) {
-    return DateFormat('h:mm a').format(dateTime).toLowerCase();
+    return DateFormat('h:mm a').format(dateTime);
   }
 
   static String formatTimeOfDay(TimeOfDay timeOfDay) {
@@ -60,17 +60,11 @@ class TimeUtils {
   }
 
   static bool isToday(DateTime dateTime) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final date = DateTime(dateTime.year, dateTime.month, dateTime.day);
-    return date.isAtSameMomentAs(today);
+    return isSameDay(dateTime, DateTime.now());
   }
 
   static bool isTomorrow(DateTime dateTime) {
-    final now = DateTime.now();
-    final tomorrow = DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
-    final date = DateTime(dateTime.year, dateTime.month, dateTime.day);
-    return date.isAtSameMomentAs(tomorrow);
+    return isSameDay(dateTime, DateTime.now().add(const Duration(days: 1)));
   }
 
   static bool isPast(DateTime dateTime) {
@@ -86,18 +80,7 @@ class TimeUtils {
     final difference = dateTime.difference(now);
 
     if (difference.isNegative) {
-      final absDiff = difference.abs();
-      if (absDiff.inSeconds < 60) {
-        return 'Just now';
-      } else if (absDiff.inMinutes < 60) {
-        return '${absDiff.inMinutes}m ago';
-      } else if (absDiff.inHours < 24) {
-        return '${absDiff.inHours}h ago';
-      } else if (absDiff.inDays < 7) {
-        return '${absDiff.inDays}d ago';
-      } else {
-        return formatDate(dateTime);
-      }
+      return getTimeAgo(dateTime);
     } else {
       if (difference.inSeconds < 60) {
         return 'in ${difference.inSeconds}s';

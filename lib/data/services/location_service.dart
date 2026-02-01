@@ -1,4 +1,4 @@
-// lib/data/services/location_service.dart
+import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 
@@ -13,6 +13,7 @@ class LocationService {
   bool _serviceEnabled = false;
   LocationPermission? _permission;
   Position? _currentPosition;
+  StreamSubscription<Position>? _positionSubscription;
 
   bool get isInitialized => _isInitialized;
   bool get serviceEnabled => _serviceEnabled;
@@ -22,20 +23,15 @@ class LocationService {
     if (_isInitialized) return;
 
     try {
-      // Check if location services are enabled
       _serviceEnabled = await Geolocator.isLocationServiceEnabled();
-
       if (!_serviceEnabled) {
         LogService.warning('Location services are disabled');
         return;
       }
 
-      // Check permissions
       _permission = await Geolocator.checkPermission();
-
       if (_permission == LocationPermission.denied) {
         _permission = await Geolocator.requestPermission();
-
         if (_permission == LocationPermission.denied) {
           LogService.warning('Location permissions are denied');
           return;
@@ -47,18 +43,13 @@ class LocationService {
         return;
       }
 
-      // Get current position
-      try {
-        _currentPosition = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: AppConstants.locationTimeoutSeconds),
-        );
+      _currentPosition = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: AppConstants.locationTimeoutSeconds),
+      );
 
-        LogService.success('Location service initialized');
-        _isInitialized = true;
-      } catch (e) {
-        LogService.error('Failed to get current position', error: e);
-      }
+      _isInitialized = true;
+      LogService.success('Location service initialized');
     } catch (e, stackTrace) {
       LogService.error('Location service init failed', error: e, stackTrace: stackTrace);
     }
@@ -92,7 +83,6 @@ class LocationService {
     }
   }
 
-  // Alias method for compatibility
   Future<Position?> getCurrentLocation() async {
     return await getCurrentPosition();
   }
@@ -100,21 +90,17 @@ class LocationService {
   Future<String?> getAddressFromLatLng(double latitude, double longitude) async {
     try {
       final placemarks = await placemarkFromCoordinates(latitude, longitude);
-
-      if (placemarks.isEmpty) {
-        return null;
-      }
+      if (placemarks.isEmpty) return null;
 
       final place = placemarks.first;
       final parts = <String>[];
-
       if (place.street?.isNotEmpty == true) parts.add(place.street!);
       if (place.locality?.isNotEmpty == true) parts.add(place.locality!);
       if (place.administrativeArea?.isNotEmpty == true) parts.add(place.administrativeArea!);
+      if (place.country?.isNotEmpty == true) parts.add(place.country!);
 
       final address = parts.join(', ');
       LogService.debug('Got address: $address');
-
       return address.isNotEmpty ? address : 'Unknown Location';
     } catch (e, stackTrace) {
       LogService.error('Get address failed', error: e, stackTrace: stackTrace);
@@ -127,18 +113,15 @@ class LocationService {
     required double targetLng,
   }) async {
     final position = await getCurrentPosition();
-
     if (position == null) return null;
 
     try {
-      final distance = Geolocator.distanceBetween(
+      return Geolocator.distanceBetween(
         position.latitude,
         position.longitude,
         targetLat,
         targetLng,
       );
-
-      return distance;
     } catch (e, stackTrace) {
       LogService.error('Calculate distance failed', error: e, stackTrace: stackTrace);
       return null;
@@ -154,26 +137,22 @@ class LocationService {
       targetLat: targetLat,
       targetLng: targetLng,
     );
-
     if (distance == null) return false;
 
     final isNear = distance <= radiusMeters;
-
     LogService.debug('Location check', data: {
       'distance': distance,
       'radius': radiusMeters,
       'isNear': isNear,
     });
-
     return isNear;
   }
 
   Stream<Position> getPositionStream() {
     final locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 10, // Fixed constant value instead of .toInt()
+      distanceFilter: 10,
     );
-
     return Geolocator.getPositionStream(locationSettings: locationSettings);
   }
 
@@ -186,7 +165,9 @@ class LocationService {
       return;
     }
 
-    getPositionStream().listen(
+    _positionSubscription?.cancel();
+
+    _positionSubscription = getPositionStream().listen(
           (position) {
         _currentPosition = position;
         onPositionUpdate(position);
@@ -205,14 +186,14 @@ class LocationService {
   }
 
   void stopMonitoring() {
+    _positionSubscription?.cancel();
+    _positionSubscription = null;
     LogService.debug('Stopped location monitoring');
-    // Position stream will be cancelled when listener is removed
   }
 
   Future<bool> checkPermissions() async {
     try {
       _permission = await Geolocator.checkPermission();
-
       return _permission == LocationPermission.always ||
           _permission == LocationPermission.whileInUse;
     } catch (e, stackTrace) {
@@ -224,7 +205,6 @@ class LocationService {
   Future<bool> requestPermissions() async {
     try {
       _permission = await Geolocator.requestPermission();
-
       final granted = _permission == LocationPermission.always ||
           _permission == LocationPermission.whileInUse;
 
@@ -233,7 +213,6 @@ class LocationService {
       } else {
         LogService.warning('Location permissions denied');
       }
-
       return granted;
     } catch (e, stackTrace) {
       LogService.error('Request permissions failed', error: e, stackTrace: stackTrace);
