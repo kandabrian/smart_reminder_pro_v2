@@ -52,7 +52,8 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
-    _confettiController = ConfettiController(duration: const Duration(seconds: 2));
+    _confettiController =
+        ConfettiController(duration: const Duration(seconds: 2));
     _tabController = TabController(length: _tabs.length, vsync: this);
     _initializeData();
     _tabController.addListener(_handleTabChange);
@@ -125,8 +126,11 @@ class _HomeScreenState extends State<HomeScreen>
     var filtered = _reminders;
     if (_searchQuery.isNotEmpty) {
       filtered = filtered.where((r) {
-        final titleMatch = r.title.toLowerCase().contains(_searchQuery.toLowerCase());
-        final descMatch = r.description?.toLowerCase().contains(_searchQuery.toLowerCase()) ?? false;
+        final titleMatch =
+            r.title.toLowerCase().contains(_searchQuery.toLowerCase());
+        final descMatch =
+            r.description?.toLowerCase().contains(_searchQuery.toLowerCase()) ??
+                false;
         return titleMatch || descMatch;
       }).toList();
     }
@@ -145,7 +149,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _updateCountdown() {
     if (!mounted) return;
-    final pending = _reminders.where((r) => !r.isDone && r.dateTime.isAfter(DateTime.now())).toList();
+    final pending = _reminders
+        .where((r) => !r.isDone && r.dateTime.isAfter(DateTime.now()))
+        .toList();
     if (pending.isEmpty) {
       setState(() {
         _countdownText = 'No upcoming reminders';
@@ -164,13 +170,17 @@ class _HomeScreenState extends State<HomeScreen>
     final hours = difference.inHours;
     final minutes = difference.inMinutes % 60;
     final seconds = difference.inSeconds % 60;
-    String locationTag = nextReminder.locationName != null ? ' (📍 Near ${nextReminder.locationName})' : '';
+    String locationTag = nextReminder.locationName != null
+        ? ' (📍 Near ${nextReminder.locationName})'
+        : '';
     if (mounted) {
       setState(() {
         if (hours > 0) {
-          _countdownText = '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')} until "${nextReminder.title}"$locationTag';
+          _countdownText =
+              '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')} until "${nextReminder.title}"$locationTag';
         } else {
-          _countdownText = '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')} until "${nextReminder.title}"$locationTag';
+          _countdownText =
+              '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')} until "${nextReminder.title}"$locationTag';
         }
       });
     }
@@ -231,7 +241,11 @@ class _HomeScreenState extends State<HomeScreen>
       await DBHelper.instance.updateReminder(updated);
       await Future.delayed(const Duration(milliseconds: 200));
       try {
-        await NotificationService().scheduleReminderNotification(updated);
+        if (updated.isDone) {
+          await NotificationService().cancelNotification(updated.id ?? 0);
+        } else {
+          await NotificationService().scheduleReminderNotification(updated);
+        }
       } catch (e) {
         debugPrint('Notification error (non-critical): $e');
       }
@@ -270,7 +284,8 @@ class _HomeScreenState extends State<HomeScreen>
       SnackBar(
         content: Text(
           message,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
+          style: const TextStyle(
+              color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
         ),
         backgroundColor: isError ? AppTheme.errorColor : AppTheme.successColor,
         behavior: SnackBarBehavior.fixed,
@@ -282,16 +297,16 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Color _priorityColor(int priority) => switch (priority) {
-    3 => AppTheme.errorColor,
-    2 => AppTheme.warningColor,
-    _ => AppTheme.successColor,
-  };
+        3 => AppTheme.errorColor,
+        2 => AppTheme.warningColor,
+        _ => AppTheme.successColor,
+      };
 
   String _priorityText(int priority) => switch (priority) {
-    3 => 'HIGH',
-    2 => 'MEDIUM',
-    _ => 'LOW',
-  };
+        3 => 'HIGH',
+        2 => 'MEDIUM',
+        _ => 'LOW',
+      };
 
   Widget _buildReminderCard(Reminder reminder) {
     return Slidable(
@@ -353,7 +368,8 @@ class _HomeScreenState extends State<HomeScreen>
             filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
             child: InkWell(
               onTap: () => _openAddEditDialog(reminder),
-              borderRadius: BorderRadius.circular(AppConstants.borderRadiusLarge),
+              borderRadius:
+                  BorderRadius.circular(AppConstants.borderRadiusLarge),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(
@@ -384,18 +400,23 @@ class _HomeScreenState extends State<HomeScreen>
           shape: BoxShape.circle,
           color: reminder.isDone ? AppTheme.successColor : Colors.transparent,
           border: Border.all(
-            color: reminder.isDone ? AppTheme.successColor : Colors.grey.shade400,
+            color:
+                reminder.isDone ? AppTheme.successColor : Colors.grey.shade400,
             width: 2,
           ),
-          boxShadow: reminder.isDone ? [
-            BoxShadow(
-              color: AppTheme.successColor.withOpacity(0.4),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            )
-          ] : [],
+          boxShadow: reminder.isDone
+              ? [
+                  BoxShadow(
+                    color: AppTheme.successColor.withOpacity(0.4),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
+                  )
+                ]
+              : [],
         ),
-        child: reminder.isDone ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
+        child: reminder.isDone
+            ? const Icon(Icons.check, size: 18, color: Colors.white)
+            : null,
       ),
     );
   }
@@ -412,8 +433,11 @@ class _HomeScreenState extends State<HomeScreen>
                 style: GoogleFonts.outfit(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: reminder.isDone ? Colors.grey.shade500 : Theme.of(context).colorScheme.onSurface,
-                  decoration: reminder.isDone ? TextDecoration.lineThrough : null,
+                  color: reminder.isDone
+                      ? Colors.grey.shade500
+                      : Theme.of(context).colorScheme.onSurface,
+                  decoration:
+                      reminder.isDone ? TextDecoration.lineThrough : null,
                 ),
               ),
             ),
@@ -436,7 +460,8 @@ class _HomeScreenState extends State<HomeScreen>
         const SizedBox(height: 12),
         Row(
           children: [
-            Icon(Icons.access_time_filled_rounded, size: 16, color: AppTheme.primaryColor),
+            Icon(Icons.access_time_filled_rounded,
+                size: 16, color: AppTheme.primaryColor),
             const SizedBox(width: 6),
             Text(
               TimeUtils.humanReadableDateTime(reminder.dateTime),
@@ -448,7 +473,8 @@ class _HomeScreenState extends State<HomeScreen>
             ),
             if (reminder.locationName != null) ...[
               const SizedBox(width: 12),
-              const Icon(Icons.location_on_rounded, size: 16, color: Colors.orange),
+              const Icon(Icons.location_on_rounded,
+                  size: 16, color: Colors.orange),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
@@ -571,7 +597,9 @@ class _HomeScreenState extends State<HomeScreen>
         final filtered = _filteredReminders.where((r) {
           switch (tab) {
             case 'Today':
-              return !r.isDone && r.dateTime.isAfter(today) && r.dateTime.isBefore(tomorrow);
+              return !r.isDone &&
+                  !r.dateTime.isBefore(today) &&
+                  r.dateTime.isBefore(tomorrow);
             case 'Pending':
               return !r.isDone && r.dateTime.isAfter(now);
             case 'Completed':
@@ -654,7 +682,8 @@ class _HomeScreenState extends State<HomeScreen>
             onPressed: () async {
               final result = await showSearch(
                 context: context,
-                delegate: ReminderSearchDelegate(_reminders, _openAddEditDialog),
+                delegate:
+                    ReminderSearchDelegate(_reminders, _openAddEditDialog),
               );
               if (result != null) {
                 await _loadReminders();
@@ -666,7 +695,8 @@ class _HomeScreenState extends State<HomeScreen>
             color: AppTheme.primaryColor,
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => AnalyticsScreen(reminders: _reminders)),
+              MaterialPageRoute(
+                  builder: (_) => AnalyticsScreen(reminders: _reminders)),
             ),
           ),
           IconButton(

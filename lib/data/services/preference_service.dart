@@ -6,7 +6,8 @@ import '../../core/services/log_service.dart';
 
 class PreferenceService {
   PreferenceService._privateConstructor();
-  static final PreferenceService instance = PreferenceService._privateConstructor();
+  static final PreferenceService instance =
+      PreferenceService._privateConstructor();
 
   SharedPreferences? _prefs;
 
@@ -15,7 +16,8 @@ class PreferenceService {
       _prefs = await SharedPreferences.getInstance();
       LogService.success('PreferenceService initialized');
     } catch (e, stackTrace) {
-      LogService.error('PreferenceService init failed', error: e, stackTrace: stackTrace);
+      LogService.error('PreferenceService init failed',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -43,7 +45,8 @@ class PreferenceService {
       await p.setBool(AppConstants.prefNotificationsEnabled, value);
       LogService.debug('Notifications enabled set to: $value');
     } catch (e, stackTrace) {
-      LogService.error('Set notifications enabled failed', error: e, stackTrace: stackTrace);
+      LogService.error('Set notifications enabled failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -64,7 +67,8 @@ class PreferenceService {
       await p.setBool(AppConstants.prefSoundEnabled, value);
       LogService.debug('Sound enabled set to: $value');
     } catch (e, stackTrace) {
-      LogService.error('Set sound enabled failed', error: e, stackTrace: stackTrace);
+      LogService.error('Set sound enabled failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -85,7 +89,8 @@ class PreferenceService {
       await p.setBool(AppConstants.prefVibrationEnabled, value);
       LogService.debug('Vibration enabled set to: $value');
     } catch (e, stackTrace) {
-      LogService.error('Set vibration enabled failed', error: e, stackTrace: stackTrace);
+      LogService.error('Set vibration enabled failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -106,7 +111,8 @@ class PreferenceService {
       await p.setString(AppConstants.prefNotificationSound, value);
       LogService.debug('Notification sound set to: $value');
     } catch (e, stackTrace) {
-      LogService.error('Set notification sound failed', error: e, stackTrace: stackTrace);
+      LogService.error('Set notification sound failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -127,7 +133,8 @@ class PreferenceService {
       await p.setBool(AppConstants.prefDarkMode, value);
       LogService.debug('Dark mode set to: $value');
     } catch (e, stackTrace) {
-      LogService.error('Set dark mode failed', error: e, stackTrace: stackTrace);
+      LogService.error('Set dark mode failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -135,7 +142,7 @@ class PreferenceService {
   Future<bool> getLocationEnabled() async {
     try {
       final p = await prefs;
-      return p.getBool('location_enabled') ?? false;
+      return p.getBool(AppConstants.prefLocationEnabled) ?? false;
     } catch (e) {
       LogService.error('Get location enabled failed', error: e);
       return false;
@@ -145,10 +152,11 @@ class PreferenceService {
   Future<void> setLocationEnabled(bool value) async {
     try {
       final p = await prefs;
-      await p.setBool('location_enabled', value);
+      await p.setBool(AppConstants.prefLocationEnabled, value);
       LogService.debug('Location enabled set to: $value');
     } catch (e, stackTrace) {
-      LogService.error('Set location enabled failed', error: e, stackTrace: stackTrace);
+      LogService.error('Set location enabled failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -169,7 +177,8 @@ class PreferenceService {
       await p.setBool(AppConstants.prefFirstLaunch, value);
       LogService.debug('First launch set to: $value');
     } catch (e, stackTrace) {
-      LogService.error('Set first launch failed', error: e, stackTrace: stackTrace);
+      LogService.error('Set first launch failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -190,7 +199,8 @@ class PreferenceService {
       await p.setBool(AppConstants.prefOnboardingComplete, value);
       LogService.debug('Onboarding complete set to: $value');
     } catch (e, stackTrace) {
-      LogService.error('Set onboarding complete failed', error: e, stackTrace: stackTrace);
+      LogService.error('Set onboarding complete failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -212,7 +222,8 @@ class PreferenceService {
       await p.setInt(AppConstants.prefTotalRemindersCreated, current + 1);
       LogService.debug('Total reminders created: ${current + 1}');
     } catch (e, stackTrace) {
-      LogService.error('Increment total reminders created failed', error: e, stackTrace: stackTrace);
+      LogService.error('Increment total reminders created failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -233,7 +244,8 @@ class PreferenceService {
       await p.setInt(AppConstants.prefTotalRemindersCompleted, current + 1);
       LogService.debug('Total reminders completed: ${current + 1}');
     } catch (e, stackTrace) {
-      LogService.error('Increment total reminders completed failed', error: e, stackTrace: stackTrace);
+      LogService.error('Increment total reminders completed failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -244,7 +256,8 @@ class PreferenceService {
       await p.clear();
       LogService.success('All preferences cleared');
     } catch (e, stackTrace) {
-      LogService.error('Clear all preferences failed', error: e, stackTrace: stackTrace);
+      LogService.error('Clear all preferences failed',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -265,7 +278,8 @@ class PreferenceService {
       final p = await prefs;
       await p.setString(key, value);
     } catch (e, stackTrace) {
-      LogService.error('Set string failed for key: $key', error: e, stackTrace: stackTrace);
+      LogService.error('Set string failed for key: $key',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -284,7 +298,8 @@ class PreferenceService {
       final p = await prefs;
       await p.setInt(key, value);
     } catch (e, stackTrace) {
-      LogService.error('Set int failed for key: $key', error: e, stackTrace: stackTrace);
+      LogService.error('Set int failed for key: $key',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -303,7 +318,8 @@ class PreferenceService {
       final p = await prefs;
       await p.setBool(key, value);
     } catch (e, stackTrace) {
-      LogService.error('Set bool failed for key: $key', error: e, stackTrace: stackTrace);
+      LogService.error('Set bool failed for key: $key',
+          error: e, stackTrace: stackTrace);
     }
   }
 }

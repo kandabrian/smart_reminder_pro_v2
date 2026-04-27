@@ -7,13 +7,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:smart_reminder_pro_v2/main.dart';
+import 'package:smart_reminder_pro/main.dart';
 
 void main() {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {
     // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const SmartReminderApp());
 
     // Verify that our counter starts at 0.
     expect(find.text('0'), findsOneWidget);

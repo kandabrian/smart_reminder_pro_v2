@@ -57,7 +57,8 @@ class SmartReminderParser {
   int _parsePriority(String text) {
     final lowerText = text.toLowerCase();
     for (var entry in _priorityMap.entries) {
-      if (lowerText.contains(entry.key)) {
+      if (RegExp('\\b${entry.key}\\b', caseSensitive: false)
+          .hasMatch(lowerText)) {
         return entry.value;
       }
     }
@@ -67,13 +68,23 @@ class SmartReminderParser {
   String _cleanupTitle(String text) {
     String cleaned = text.toLowerCase();
 
-    cleaned = cleaned.replaceAll(RegExp(r'remind\sme\s(to)?\s?', caseSensitive: false), '').trim();
+    cleaned = cleaned
+        .replaceAll(RegExp(r'remind\sme\s(to)?\s?', caseSensitive: false), '')
+        .trim();
 
     for (var key in _priorityMap.keys) {
-      cleaned = cleaned.replaceAll(RegExp('\\b$key\\b', caseSensitive: false), '').trim();
+      cleaned = cleaned
+          .replaceAll(RegExp('\\b$key\\b', caseSensitive: false), '')
+          .trim();
     }
 
-    cleaned = cleaned.replaceAll(RegExp(r'every\s+(\d+\s+)?(day|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?', caseSensitive: false), '').trim();
+    cleaned = cleaned
+        .replaceAll(
+            RegExp(
+                r'every\s+(\d+\s+)?(day|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?',
+                caseSensitive: false),
+            '')
+        .trim();
 
     cleaned = cleaned.replaceAll(_timePhraseRegex, '').trim();
 
@@ -85,7 +96,10 @@ class SmartReminderParser {
     int type = 0; // none
     int interval = 1;
 
-    final repeatMatch = RegExp(r'every\s+(\d+\s+)? (day|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?', caseSensitive: false).firstMatch(lowerText);
+    final repeatMatch = RegExp(
+            r'every\s+(\d+\s+)?(day|week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?',
+            caseSensitive: false)
+        .firstMatch(lowerText);
 
     if (repeatMatch != null) {
       final intervalStr = repeatMatch.group(1)?.trim();
@@ -126,7 +140,9 @@ class SmartReminderParser {
     DateTime baseDate = now;
 
     // Parse "in X units"
-    final inMatch = RegExp(r'in\s+(\d+)\s+(minute|hour|day|week|month)s?', caseSensitive: false).firstMatch(lowerText);
+    final inMatch = RegExp(r'in\s+(\d+)\s+(minute|hour|day|week|month)s?',
+            caseSensitive: false)
+        .firstMatch(lowerText);
     if (inMatch != null) {
       final amount = int.parse(inMatch.group(1)!);
       final unit = inMatch.group(2)!;
@@ -156,7 +172,10 @@ class SmartReminderParser {
     }
 
     // Parse "next weekday"
-    final weekdayMatch = RegExp(r'next\s(monday|tuesday|wednesday|thursday|friday|saturday|sunday)', caseSensitive: false).firstMatch(lowerText);
+    final weekdayMatch = RegExp(
+            r'next\s(monday|tuesday|wednesday|thursday|friday|saturday|sunday)',
+            caseSensitive: false)
+        .firstMatch(lowerText);
     if (weekdayMatch != null) {
       final targetDay = weekdayMatch.group(1)!;
       int targetIdx = _getWeekdayIndex(targetDay);
@@ -172,7 +191,9 @@ class SmartReminderParser {
     TimeOfDay timeOfDay = const TimeOfDay(hour: 9, minute: 0);
     bool timeSpecified = false;
 
-    final timeMatch = RegExp(r'at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?', caseSensitive: false).firstMatch(lowerText);
+    final timeMatch =
+        RegExp(r'at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?', caseSensitive: false)
+            .firstMatch(lowerText);
     if (timeMatch != null) {
       int hour = int.parse(timeMatch.group(1)!);
       int minute = int.tryParse(timeMatch.group(2) ?? '0') ?? 0;
@@ -185,7 +206,8 @@ class SmartReminderParser {
       timeSpecified = true;
     }
 
-    DateTime scheduledTime = DateTime(baseDate.year, baseDate.month, baseDate.day, timeOfDay.hour, timeOfDay.minute);
+    DateTime scheduledTime = DateTime(baseDate.year, baseDate.month,
+        baseDate.day, timeOfDay.hour, timeOfDay.minute);
 
     if (!timeSpecified && scheduledTime.isBefore(now)) {
       scheduledTime = now.add(const Duration(hours: 1));
@@ -198,14 +220,22 @@ class SmartReminderParser {
 
   int _getWeekdayIndex(String day) {
     switch (day.toLowerCase()) {
-      case 'monday': return 1;
-      case 'tuesday': return 2;
-      case 'wednesday': return 3;
-      case 'thursday': return 4;
-      case 'friday': return 5;
-      case 'saturday': return 6;
-      case 'sunday': return 7;
-      default: return 1;
+      case 'monday':
+        return 1;
+      case 'tuesday':
+        return 2;
+      case 'wednesday':
+        return 3;
+      case 'thursday':
+        return 4;
+      case 'friday':
+        return 5;
+      case 'saturday':
+        return 6;
+      case 'sunday':
+        return 7;
+      default:
+        return 1;
     }
   }
 }

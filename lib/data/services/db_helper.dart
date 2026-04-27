@@ -25,18 +25,20 @@ class DBHelper {
 
       LogService.debug('Initializing database at: $path');
 
-      return await openDatabase(
+      final db = await openDatabase(
         path,
         version: AppConstants.databaseVersion,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
         onOpen: (db) async {
           LogService.success('Database opened successfully');
-          _isInitialized = true;
         },
       );
+      _isInitialized = true;
+      return db;
     } catch (e, stackTrace) {
-      LogService.error('Database init failed', error: e, stackTrace: stackTrace);
+      LogService.error('Database init failed',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -68,11 +70,16 @@ class DBHelper {
   }
 
   Future<void> _createIndexes(Database db) async {
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_isDone ON ${AppConstants.remindersTable}(isDone)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_dateTime ON ${AppConstants.remindersTable}(dateTime)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_priority ON ${AppConstants.remindersTable}(priority)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_composite ON ${AppConstants.remindersTable}(isDone, dateTime)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_category ON ${AppConstants.remindersTable}(category)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_isDone ON ${AppConstants.remindersTable}(isDone)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_dateTime ON ${AppConstants.remindersTable}(dateTime)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_priority ON ${AppConstants.remindersTable}(priority)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_composite ON ${AppConstants.remindersTable}(isDone, dateTime)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_category ON ${AppConstants.remindersTable}(category)');
     LogService.success('Indexes created');
   }
 
@@ -80,17 +87,24 @@ class DBHelper {
     LogService.debug('Upgrading database from v$oldVersion to v$newVersion');
 
     if (oldVersion < 2) {
-      await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN repeatType INTEGER DEFAULT 0');
-      await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN repeatInterval INTEGER DEFAULT 1');
+      await db.execute(
+          'ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN repeatType INTEGER DEFAULT 0');
+      await db.execute(
+          'ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN repeatInterval INTEGER DEFAULT 1');
     }
     if (oldVersion < 3) {
-      await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN latitude REAL');
-      await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN longitude REAL');
-      await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN locationName TEXT');
+      await db.execute(
+          'ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN latitude REAL');
+      await db.execute(
+          'ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN longitude REAL');
+      await db.execute(
+          'ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN locationName TEXT');
     }
     if (oldVersion < 4) {
-      await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
-      await db.execute('ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
+      await db.execute(
+          'ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
+      await db.execute(
+          'ALTER TABLE ${AppConstants.remindersTable} ADD COLUMN updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP');
     }
 
     await _createIndexes(db);
@@ -128,7 +142,8 @@ class DBHelper {
       });
       return id;
     } catch (e, stackTrace) {
-      LogService.error('Insert reminder failed', error: e, stackTrace: stackTrace);
+      LogService.error('Insert reminder failed',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -143,7 +158,8 @@ class DBHelper {
       }
 
       final db = await database;
-      final reminderWithUpdatedTime = reminder.copyWith(updatedAt: DateTime.now());
+      final reminderWithUpdatedTime =
+          reminder.copyWith(updatedAt: DateTime.now());
 
       final rows = await db.update(
         AppConstants.remindersTable,
@@ -158,7 +174,8 @@ class DBHelper {
       });
       return rows;
     } catch (e, stackTrace) {
-      LogService.error('Update reminder failed', error: e, stackTrace: stackTrace);
+      LogService.error('Update reminder failed',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -166,10 +183,12 @@ class DBHelper {
   Future<List<Reminder>> getAllReminders() async {
     try {
       final db = await database;
-      final maps = await db.query(AppConstants.remindersTable, orderBy: 'dateTime ASC');
+      final maps =
+          await db.query(AppConstants.remindersTable, orderBy: 'dateTime ASC');
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
-      LogService.error('Get reminders failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get reminders failed',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -186,7 +205,8 @@ class DBHelper {
       if (maps.isEmpty) return null;
       return Reminder.fromMap(maps.first);
     } catch (e, stackTrace) {
-      LogService.error('Get reminder by ID failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get reminder by ID failed',
+          error: e, stackTrace: stackTrace);
       return null;
     }
   }
@@ -201,7 +221,8 @@ class DBHelper {
       );
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
-      LogService.error('Get completed reminders failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get completed reminders failed',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -217,7 +238,8 @@ class DBHelper {
       );
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
-      LogService.error('Get pending reminders failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get pending reminders failed',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -233,7 +255,8 @@ class DBHelper {
       );
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
-      LogService.error('Get overdue reminders failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get overdue reminders failed',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -241,8 +264,10 @@ class DBHelper {
   Future<List<Reminder>> getTodayReminders() async {
     try {
       final now = DateTime.now();
-      final startOfDay = DateTime(now.year, now.month, now.day).toIso8601String();
-      final endOfDay = DateTime(now.year, now.month, now.day, 23, 59, 59).toIso8601String();
+      final startOfDay =
+          DateTime(now.year, now.month, now.day).toIso8601String();
+      final endOfDay =
+          DateTime(now.year, now.month, now.day, 23, 59, 59).toIso8601String();
 
       final db = await database;
       final maps = await db.query(
@@ -254,7 +279,8 @@ class DBHelper {
 
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
-      LogService.error('Get today reminders failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get today reminders failed',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -270,7 +296,8 @@ class DBHelper {
       );
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
-      LogService.error('Get reminders by priority failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get reminders by priority failed',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -286,7 +313,8 @@ class DBHelper {
       );
       return maps.map((map) => Reminder.fromMap(map)).toList();
     } catch (e, stackTrace) {
-      LogService.error('Get reminders by category failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get reminders by category failed',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -295,15 +323,15 @@ class DBHelper {
     try {
       final db = await database;
       final maps = await db.rawQuery(
-          'SELECT DISTINCT category FROM ${AppConstants.remindersTable} WHERE category IS NOT NULL ORDER BY category'
-      );
+          'SELECT DISTINCT category FROM ${AppConstants.remindersTable} WHERE category IS NOT NULL ORDER BY category');
 
       return maps
           .map((map) => map['category'] as String)
           .where((category) => category.isNotEmpty)
           .toList();
     } catch (e, stackTrace) {
-      LogService.error('Get categories failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get categories failed',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -324,7 +352,8 @@ class DBHelper {
       );
 
       final results = maps.map((map) => Reminder.fromMap(map)).toList();
-      LogService.debug('Search returned ${results.length} results', data: query);
+      LogService.debug('Search returned ${results.length} results',
+          data: query);
       return results;
     } catch (e, stackTrace) {
       LogService.error('Search failed', error: e, stackTrace: stackTrace);
@@ -358,7 +387,8 @@ class DBHelper {
         'overdue': (stats['overdue'] as int?) ?? 0,
       };
     } catch (e, stackTrace) {
-      LogService.error('Get statistics failed', error: e, stackTrace: stackTrace);
+      LogService.error('Get statistics failed',
+          error: e, stackTrace: stackTrace);
       return {'total': 0, 'completed': 0, 'pending': 0, 'overdue': 0};
     }
   }
@@ -446,7 +476,8 @@ class DBHelper {
       LogService.debug('Deleted reminder', data: id);
       return rows;
     } catch (e, stackTrace) {
-      LogService.error('Delete reminder failed', error: e, stackTrace: stackTrace);
+      LogService.error('Delete reminder failed',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -462,7 +493,8 @@ class DBHelper {
       LogService.debug('Deleted $rows completed reminders');
       return rows;
     } catch (e, stackTrace) {
-      LogService.error('Delete completed reminders failed', error: e, stackTrace: stackTrace);
+      LogService.error('Delete completed reminders failed',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -488,7 +520,8 @@ class DBHelper {
       _isInitialized = false;
       LogService.debug('Database closed');
     } catch (e, stackTrace) {
-      LogService.error('Close database failed', error: e, stackTrace: stackTrace);
+      LogService.error('Close database failed',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -500,7 +533,8 @@ class DBHelper {
       await deleteDatabase(path);
       LogService.success('Database reset successfully');
     } catch (e, stackTrace) {
-      LogService.error('Reset database failed', error: e, stackTrace: stackTrace);
+      LogService.error('Reset database failed',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }

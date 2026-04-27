@@ -16,7 +16,7 @@ class AppConstants {
   static const int defaultReminderMinute = 0;
 
   // Location Settings
-  static const double locationRadiusMeters = 100.0;
+  static const double locationRadiusMeters = 30.0;
   static const double locationDistanceFilter = 10.0;
   static const int locationTimeoutSeconds = 10;
 
@@ -91,19 +91,27 @@ class AppConstants {
 
   static int getPriorityColor(int priority) {
     switch (priority) {
-      case 3: return 0xFFEF4444; // High - Red
-      case 2: return 0xFFF59E0B; // Medium - Amber
-      case 1: return 0xFF10B981; // Low - Green
-      default: return 0xFF6B7280; // Default - Gray
+      case 3:
+        return 0xFFEF4444; // High - Red
+      case 2:
+        return 0xFFF59E0B; // Medium - Amber
+      case 1:
+        return 0xFF10B981; // Low - Green
+      default:
+        return 0xFF6B7280; // Default - Gray
     }
   }
 
   static String getPriorityLabel(int priority) {
     switch (priority) {
-      case 3: return 'High';
-      case 2: return 'Medium';
-      case 1: return 'Low';
-      default: return 'Normal';
+      case 3:
+        return 'High';
+      case 2:
+        return 'Medium';
+      case 1:
+        return 'Low';
+      default:
+        return 'Normal';
     }
   }
 
@@ -112,7 +120,8 @@ class AppConstants {
   }
 
   static bool isValidReminderDescription(String? description) {
-    return description == null || description.length <= maxReminderDescriptionLength;
+    return description == null ||
+        description.length <= maxReminderDescriptionLength;
   }
 
   static const String emptyTitle = 'Title cannot be empty';
